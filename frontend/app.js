@@ -210,12 +210,18 @@ submitBtn.addEventListener('click', async () => {
     if (!v && v !== 0) return null;
     return id.includes('Guidance') ? parseFloat(v) : parseInt(v);
   };
-  formData.append('seed', getVal('paramSeed') ?? '');
-  formData.append('steps', getVal('paramSteps') ?? '');
-  formData.append('guidance_scale', getVal('paramGuidance') ?? '');
-  formData.append('octree_resolution', getVal('paramOctree') ?? '');
-  formData.append('view_size', getVal('paramViewSize') ?? '');
-  formData.append('texture_size', getVal('paramTextureSize') ?? '');
+  const seed = getVal('paramSeed');
+  const steps = getVal('paramSteps');
+  const guidance = getVal('paramGuidance');
+  const octree = getVal('paramOctree');
+  const viewSize = getVal('paramViewSize');
+  const textureSize = getVal('paramTextureSize');
+  if (seed !== null) formData.append('seed', seed);
+  if (steps !== null) formData.append('steps', steps);
+  if (guidance !== null) formData.append('guidance_scale', guidance);
+  if (octree !== null) formData.append('octree_resolution', octree);
+  if (viewSize !== null) formData.append('view_size', viewSize);
+  if (textureSize !== null) formData.append('texture_size', textureSize);
 
   submitBtn.disabled = true;
   submitBtn.querySelector('.btn-text').hidden = true;
