@@ -1,31 +1,60 @@
 const API_BASE = '/api';
 
+// DOM Elements
 const dropZone = document.getElementById('dropZone');
 const fileInput = document.getElementById('fileInput');
-const previews = document.getElementById('previews');
+const dropContent = document.getElementById('dropContent');
+const dropPreview = document.getElementById('dropPreview');
+const previewsGrid = document.getElementById('previewsGrid');
 const submitBtn = document.getElementById('submitBtn');
-const jobsGrid = document.getElementById('jobsGrid');
-const jobCardTemplate = document.getElementById('jobCardTemplate');
+const gallery = document.getElementById('gallery');
+const emptyState = document.getElementById('emptyState');
+const galleryItemTemplate = document.getElementById('galleryItemTemplate');
 const advancedParams = document.getElementById('advancedParams');
 const modeRadios = document.querySelectorAll('input[name="mode"]');
 const toastContainer = document.getElementById('toastContainer');
 const themeToggle = document.getElementById('themeToggle');
+const refreshGallery = document.getElementById('refreshGallery');
+const scrollToUpload = document.getElementById('scrollToUpload');
+const viewBtns = document.querySelectorAll('.view-btn');
+const randomSeedBtn = document.getElementById('randomSeed');
+const fullscreenDialog = document.getElementById('fullscreenDialog');
+const fullscreenViewer = document.querySelector('.fullscreen-viewer');
+const closeFullscreenBtn = document.querySelector('.close-btn');
+
+// Range inputs and their output displays
+const rangeInputs = {
+  paramSteps: document.getElementById('paramSteps'),
+  paramGuidance: document.getElementById('paramGuidance'),
+  paramOctree: document.getElementById('paramOctree'),
+  paramViewSize: document.getElementById('paramViewSize'),
+  paramTextureSize: document.getElementById('paramTextureSize'),
+};
 
 let selectedFiles = [];
 const activePolls = new Map();
+let currentView = 'grid';
 
 // Theme handling
 function initTheme() {
   const saved = localStorage.getItem('theme') || 'dark';
   document.documentElement.setAttribute('data-theme', saved);
-  themeToggle.textContent = saved === 'dark' ? '☀️' : '🌙';
+  updateThemeIcons(saved);
+}
+function updateThemeIcons(theme) {
+  const darkIcon = themeToggle.querySelector('.theme-icon-dark');
+  const lightIcon = themeToggle.querySelector('.theme-icon-light');
+  if (darkIcon && lightIcon) {
+    darkIcon.style.display = theme === 'dark' ? 'inline' : 'none';
+    lightIcon.style.display = theme === 'light' ? 'inline' : 'none';
+  }
 }
 themeToggle.addEventListener('click', () => {
   const current = document.documentElement.getAttribute('data-theme');
   const next = current === 'dark' ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', next);
   localStorage.setItem('theme', next);
-  themeToggle.textContent = next === 'dark' ? '☀️' : '🌙';
+  updateThemeIcons(next);
 });
 initTheme();
 
@@ -33,14 +62,30 @@ initTheme();
 function showToast(message, type = 'info', duration = 4000) {
   const toast = document.createElement('div');
   toast.className = `toast ${type}`;
+  const icons = {
+    success: '<svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+    error: '<svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>',
+    info: '<svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
+    warning: '<svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+  };
   toast.innerHTML = `
-    <span>${message}</span>
-    <button class="toast-close" aria-label="סגור">×</button>
+    <div class="toast-content">
+      ${icons[type] || icons.info}
+      <span class="toast-message">${message}</span>
+    </div>
+    <button class="toast-close" aria-label="סגור">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
   `;
-  toast.querySelector('.toast-close').addEventListener('click', () => toast.remove());
+  toast.querySelector('.toast-close').addEventListener('click', () => removeToast(toast));
   toastContainer.appendChild(toast);
-  setTimeout(() => toast.classList.add('show'), 10);
-  setTimeout(() => { toast.classList.remove('show'); setTimeout(() => toast.remove(), 300); }, duration);
+  // Trigger animation
+  requestAnimationFrame(() => toast.classList.add('show'));
+  setTimeout(() => removeToast(toast), duration);
+}
+function removeToast(toast) {
+  toast.classList.add('removing');
+  setTimeout(() => toast.remove(), 200);
 }
 
 // Drag & drop
@@ -55,52 +100,90 @@ dropZone.addEventListener('drop', e => {
   addFiles(files);
 });
 dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('keydown', e => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
+});
 fileInput.addEventListener('change', e => addFiles(Array.from(e.target.files)));
 fileInput.addEventListener('click', e => e.stopPropagation());
 
 function addFiles(files) {
+  let added = 0;
   for (const file of files) {
     if (selectedFiles.some(f => f.name === file.name && f.size === file.size)) continue;
     if (file.size > 50 * 1024 * 1024) {
       showToast(`קובץ גדול מדי: ${file.name} (מקסימום 50MB)`, 'error');
       continue;
     }
+    if (!file.type.startsWith('image/')) {
+      showToast(`לא תמונה: ${file.name}`, 'warning');
+      continue;
+    }
     selectedFiles.push(file);
+    added++;
   }
-  renderPreviews();
-  submitBtn.disabled = selectedFiles.length === 0;
+  if (added > 0) {
+    renderPreviews();
+    updateSubmitState();
+    dropZone.classList.add('has-files');
+    dropContent.hidden = true;
+    dropPreview.hidden = false;
+  }
 }
 
 function renderPreviews() {
-  previews.innerHTML = '';
+  previewsGrid.innerHTML = '';
   for (let i = 0; i < selectedFiles.length; i++) {
     const file = selectedFiles[i];
     const item = document.createElement('div');
-    item.className = 'preview-item';
+    item.className = 'preview-thumb';
+    item.setAttribute('role', 'listitem');
     const url = URL.createObjectURL(file);
     item.innerHTML = `
       <img src="${url}" alt="${file.name}" loading="lazy">
-      <div class="preview-info">
-        <span class="preview-name" title="${file.name}">${file.name}</span>
-        <span class="preview-size">${formatBytes(file.size)}</span>
-      </div>
-      <button class="remove" aria-label="הסר" data-index="${i}">×</button>
+      <button class="remove" aria-label="הסר ${file.name}" data-index="${i}">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
     `;
-    previews.appendChild(item);
+    previewsGrid.appendChild(item);
   }
-  previews.querySelectorAll('.remove').forEach(btn => {
+  previewsGrid.querySelectorAll('.remove').forEach(btn => {
     btn.addEventListener('click', e => {
       e.stopPropagation();
       selectedFiles.splice(+btn.dataset.index, 1);
       renderPreviews();
+      updateSubmitState();
+      if (selectedFiles.length === 0) {
+        dropZone.classList.remove('has-files');
+        dropContent.hidden = false;
+        dropPreview.hidden = true;
+      }
     });
   });
+}
+
+function updateSubmitState() {
+  submitBtn.disabled = selectedFiles.length === 0;
 }
 
 // Mode change toggles PBR-only params
 modeRadios.forEach(r => r.addEventListener('change', () => {
   advancedParams.classList.toggle('pbr-mode', r.value === 'full_pbr' && r.checked);
 }));
+
+// Range input value display updates
+Object.entries(rangeInputs).forEach(([id, input]) => {
+  const output = input.nextElementSibling;
+  if (output && output.tagName === 'OUTPUT') {
+    input.addEventListener('input', () => { output.value = input.value; });
+  }
+});
+
+// Random seed button
+randomSeedBtn.addEventListener('click', () => {
+  const seedInput = document.getElementById('paramSeed');
+  seedInput.value = Math.floor(Math.random() * 2147483647);
+  showToast('Seed אקראי נוצר', 'info', 1500);
+});
 
 // Submit
 submitBtn.addEventListener('click', async () => {
@@ -111,8 +194,11 @@ submitBtn.addEventListener('click', async () => {
   formData.append('mode', document.querySelector('input[name="mode"]:checked').value);
 
   const getVal = id => {
-    const v = document.getElementById(id).value;
-    return v ? (id.includes('Guidance') ? parseFloat(v) : parseInt(v)) : null;
+    const el = document.getElementById(id);
+    if (!el) return null;
+    const v = el.value;
+    if (!v && v !== 0) return null;
+    return id.includes('Guidance') ? parseFloat(v) : parseInt(v);
   };
   formData.append('seed', getVal('paramSeed') ?? '');
   formData.append('steps', getVal('paramSteps') ?? '');
@@ -122,140 +208,116 @@ submitBtn.addEventListener('click', async () => {
   formData.append('texture_size', getVal('paramTextureSize') ?? '');
 
   submitBtn.disabled = true;
-  submitBtn.innerHTML = '<span class="spinner-sm"></span> שולח...';
+  submitBtn.querySelector('.btn-text').hidden = true;
+  submitBtn.querySelector('.btn-loader').hidden = false;
 
   try {
     const res = await fetch(`${API_BASE}/jobs`, { method: 'POST', body: formData });
     if (!res.ok) throw new Error(await res.text());
     const job = await res.json();
-    addJobCard(job);
+    addGalleryItem(job);
     pollJob(job.id);
     showToast('המשימה נשלחה בהצלחה', 'success');
     selectedFiles = [];
     renderPreviews();
+    updateSubmitState();
+    dropZone.classList.remove('has-files');
+    dropContent.hidden = false;
+    dropPreview.hidden = true;
+    // Switch to gallery view
+    setView('grid');
+    gallery.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (err) {
     showToast('שגיאה: ' + err.message, 'error');
   } finally {
     submitBtn.disabled = false;
-    submitBtn.innerHTML = 'שלח לעיבוד';
+    submitBtn.querySelector('.btn-text').hidden = false;
+    submitBtn.querySelector('.btn-loader').hidden = true;
   }
 });
 
-// Job cards
-function addJobCard(job) {
-  const clone = jobCardTemplate.content.cloneNode(true);
-  const card = clone.querySelector('.job-card');
-  card.dataset.jobId = job.id;
+// Gallery items
+function addGalleryItem(job) {
+  emptyState.hidden = true;
+  gallery.hidden = false;
 
-  // Header
-  card.querySelector('.job-id').textContent = job.id;
-  const badge = card.querySelector('.job-badge');
+  const clone = galleryItemTemplate.content.cloneNode(true);
+  const item = clone.querySelector('.gallery-item');
+  item.dataset.jobId = job.id;
+
+  // Viewer
+  const viewer = item.querySelector('model-viewer');
+  viewer.src = `${API_BASE}/jobs/${job.id}/file`;
+
+  // Status badge
+  const badge = item.querySelector('.status-badge');
   badge.textContent = getStatusLabel(job.status);
-  badge.className = 'job-badge ' + job.status;
+  badge.className = 'status-badge ' + job.status;
 
   // Meta
-  card.querySelector('.job-mode').textContent = job.mode === 'geometry' ? 'גיאומטריה' : 'PBR מלא';
-  card.querySelector('.job-time').textContent = formatDateTime(job.created_at);
-  card.querySelector('.job-duration').textContent = job.updated_at && job.status === 'completed'
-    ? formatDuration(job.updated_at - job.created_at)
-    : '—';
+  item.querySelector('.gallery-mode').textContent = job.mode === 'geometry' ? 'גיאומטריה' : 'PBR מלא';
+  item.querySelector('.gallery-mode').classList.toggle('pbr', job.mode === 'full_pbr');
+  item.querySelector('.gallery-time').textContent = formatDateTime(job.created_at);
 
-  // Params summary
+  // Params
   if (job.params) {
-    const paramsEl = card.querySelector('.job-params');
-    paramsEl.innerHTML = formatParams(job.params);
+    item.querySelector('.gallery-params').textContent = formatParams(job.params);
   }
 
-  // Progress / Error / Result
-  const progress = card.querySelector('.job-progress');
-  const errorDiv = card.querySelector('.job-error');
-  const resultDiv = card.querySelector('.job-result');
-
-  progress.hidden = job.status !== 'queued' && job.status !== 'running';
-  errorDiv.hidden = job.status !== 'failed';
-  resultDiv.hidden = job.status !== 'completed';
-
-  if (job.status === 'failed') {
-    errorDiv.innerHTML = `
-      <span>${escapeHtml(job.error || 'שגיאה לא ידועה')}</span>
-      <button class="btn secondary retry-btn" data-job-id="${job.id}">נסה שוב</button>
-    `;
-    errorDiv.querySelector('.retry-btn').addEventListener('click', retryJob);
-  }
-
-  if (job.status === 'completed' && job.filename) {
-    setupResult(card, job);
-  }
-
-  if (job.status === 'running') {
-    progress.querySelector('.progress-text').textContent = 'ממתין בתור...';
-  }
-
-  // Event listeners
-  card.querySelector('.copy-id').addEventListener('click', () => copyToClipboard(job.id));
-  card.querySelector('.delete-job').addEventListener('click', () => deleteJob(job.id, card));
-
-  jobsGrid.prepend(card);
-  return card;
-}
-
-function setupResult(card, job) {
-  const viewer = card.querySelector('model-viewer');
-  const downloadLink = card.querySelector('.download-btn');
-  const fileInfo = card.querySelector('.file-info');
-
-  viewer.src = `${API_BASE}/jobs/${job.id}/file`;
-  downloadLink.href = `${API_BASE}/jobs/${job.id}/file`;
-  downloadLink.download = job.filename;
+  // Actions
+  const downloadBtn = item.querySelector('.download-btn');
+  downloadBtn.href = `${API_BASE}/jobs/${job.id}/file`;
+  downloadBtn.download = job.filename;
 
   // Get file size via HEAD request
-  fetch(`${API_BASE}/jobs/${job.id}/file`, { method: 'HEAD' })
-    .then(r => r.headers.get('content-length'))
-    .then(size => {
-      if (size) fileInfo.textContent = `${job.filename} · ${formatBytes(+size)}`;
-    })
-    .catch(() => { fileInfo.textContent = job.filename; });
+  if (job.filename) {
+    fetch(`${API_BASE}/jobs/${job.id}/file`, { method: 'HEAD' })
+      .then(r => r.headers.get('content-length'))
+      .then(size => {
+        if (size) downloadBtn.title = `הורד ${job.filename} (${formatBytes(+size)})`;
+        else downloadBtn.title = `הורד ${job.filename}`;
+      })
+      .catch(() => { downloadBtn.title = `הורד ${job.filename}`; });
+  }
 
-  // Download click tracking
-  downloadLink.addEventListener('click', () => {
+  downloadBtn.addEventListener('click', () => {
     showToast(`מוריד ${job.filename}`, 'info', 2000);
   });
+
+  item.querySelector('.copy-id-btn').addEventListener('click', () => copyToClipboard(job.id));
+  item.querySelector('.delete-btn').addEventListener('click', () => deleteGalleryItem(job.id, item));
+  item.querySelector('.fullscreen-btn').addEventListener('click', () => openFullscreen(job.id, job.filename));
+
+  // Add click handler for fullscreen on viewer itself
+  viewer.addEventListener('click', () => openFullscreen(job.id, job.filename));
+
+  // Animation delay based on current children count
+  item.style.animationDelay = `${gallery.children.length * 0.05}s`;
+  gallery.prepend(item);
+  return item;
 }
 
-function updateJobCard(job) {
-  const card = jobsGrid.querySelector(`[data-job-id="${job.id}"]`);
-  if (!card) return addJobCard(job);
+function updateGalleryItem(job) {
+  const item = gallery.querySelector(`[data-job-id="${job.id}"]`);
+  if (!item) return addGalleryItem(job);
 
-  const badge = card.querySelector('.job-badge');
+  const badge = item.querySelector('.status-badge');
   badge.textContent = getStatusLabel(job.status);
-  badge.className = 'job-badge ' + job.status;
-
-  card.querySelector('.job-duration').textContent = job.updated_at && job.status === 'completed'
-    ? formatDuration(job.updated_at - job.created_at)
-    : '—';
-
-  const progress = card.querySelector('.job-progress');
-  const errorDiv = card.querySelector('.job-error');
-  const resultDiv = card.querySelector('.job-result');
-
-  progress.hidden = job.status !== 'queued' && job.status !== 'running';
-  errorDiv.hidden = job.status !== 'failed';
-  resultDiv.hidden = job.status !== 'completed';
-
-  if (job.status === 'failed') {
-    errorDiv.innerHTML = `
-      <span>${escapeHtml(job.error || 'שגיאה לא ידועה')}</span>
-      <button class="btn secondary retry-btn" data-job-id="${job.id}">נסה שוב</button>
-    `;
-    errorDiv.querySelector('.retry-btn').addEventListener('click', retryJob);
-  }
+  badge.className = 'status-badge ' + job.status;
 
   if (job.status === 'completed' && job.filename) {
-    setupResult(card, job);
-  }
+    const viewer = item.querySelector('model-viewer');
+    const downloadBtn = item.querySelector('.download-btn');
+    viewer.src = `${API_BASE}/jobs/${job.id}/file`;
+    downloadBtn.href = `${API_BASE}/jobs/${job.id}/file`;
+    downloadBtn.download = job.filename;
 
-  if (job.status === 'running') {
-    progress.querySelector('.progress-text').textContent = 'רץ...';
+    fetch(`${API_BASE}/jobs/${job.id}/file`, { method: 'HEAD' })
+      .then(r => r.headers.get('content-length'))
+      .then(size => {
+        if (size) downloadBtn.title = `הורד ${job.filename} (${formatBytes(+size)})`;
+      })
+      .catch(() => {});
   }
 }
 
@@ -268,7 +330,7 @@ async function pollJob(jobId) {
       const res = await fetch(`${API_BASE}/jobs/${jobId}`);
       if (!res.ok) break;
       const job = await res.json();
-      updateJobCard(job);
+      updateGalleryItem(job);
       if (job.status === 'completed' || job.status === 'failed') {
         activePolls.delete(jobId);
         break;
@@ -281,57 +343,68 @@ async function pollJob(jobId) {
   }
 }
 
-async function retryJob(e) {
-  const jobId = e.currentTarget.dataset.jobId;
-  const card = jobsGrid.querySelector(`[data-job-id="${jobId}"]`);
-  if (!card) return;
-
-  // Get original params from the card
-  const paramsText = card.querySelector('.job-params').textContent;
-  // For simplicity, re-fetch the job
-  try {
-    const res = await fetch(`${API_BASE}/jobs/${jobId}`);
-    const job = await res.json();
-    if (!job.params) return;
-
-    // Re-submit with same params (using a dummy file - user needs to re-upload)
-    showToast('בחר תמונה מחדש למשימה חוזרת', 'info');
-    // Scroll to upload area
-    document.querySelector('.upload-section').scrollIntoView({ behavior: 'smooth' });
-    // Pre-fill mode
-    document.querySelector(`input[name="mode"][value="${job.mode}"]`).checked = true;
-    advancedParams.classList.toggle('pbr-mode', job.mode === 'full_pbr');
-    // Fill params
-    Object.entries(job.params).forEach(([k, v]) => {
-      if (v !== null) {
-        const el = document.getElementById(`param${k.charAt(0).toUpperCase() + k.slice(1)}`);
-        if (el) el.value = v;
-      }
-    });
-  } catch {}
-}
-
-async function deleteJob(jobId, card) {
-  if (!confirm('למחוק משימה זו? הקובץ לא יימחק מהדיסק.')) return;
-  // Just remove from UI (no backend delete endpoint yet)
+async function deleteGalleryItem(jobId, item) {
+  if (!confirm('להסיר מהגלריה? הקובץ יישאר על הדיסק.')) return;
   activePolls.delete(jobId);
-  card.style.animation = 'fadeOut 0.3s forwards';
-  setTimeout(() => card.remove(), 300);
-  showToast('המשימה הוסרה מהרשימה', 'info');
+  item.style.animation = 'fadeOut 0.3s forwards';
+  setTimeout(() => {
+    item.remove();
+    if (gallery.children.length === 0) {
+      emptyState.hidden = false;
+      gallery.hidden = true;
+    }
+  }, 300);
+  showToast('הוסר מהגלריה', 'info');
 }
 
-async function loadJobs() {
+function openFullscreen(jobId, filename) {
+  fullscreenViewer.innerHTML = `
+    <model-viewer
+      src="${API_BASE}/jobs/${jobId}/file"
+      alt="${filename}"
+      auto-rotate
+      camera-controls
+      tone-mapping="aces"
+      exposure="1"
+      environment-image="neutral"
+      shadow-intensity="0.3"
+      interaction-prompt="auto"
+      aria-label="מודל תלת-ממד במסך מלא"
+    ></model-viewer>
+  `;
+  fullscreenDialog.showModal();
+  document.body.style.overflow = 'hidden';
+}
+
+function closeFullscreen() {
+  fullscreenDialog.close();
+  fullscreenViewer.innerHTML = '';
+  document.body.style.overflow = '';
+}
+
+closeFullscreenBtn.addEventListener('click', closeFullscreen);
+fullscreenDialog.addEventListener('click', e => {
+  if (e.target === fullscreenDialog) closeFullscreen();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && fullscreenDialog.open) closeFullscreen();
+});
+
+async function loadGallery() {
   try {
     const res = await fetch(`${API_BASE}/jobs`);
     if (res.ok) {
       const jobs = await res.json();
       if (jobs.length === 0) {
-        jobsGrid.innerHTML = '<div class="empty-state">אין משימות עדיין — העלה תמונה כדי להתחיל</div>';
+        emptyState.hidden = false;
+        gallery.hidden = true;
         return;
       }
-      jobsGrid.innerHTML = '';
+      emptyState.hidden = true;
+      gallery.hidden = false;
+      gallery.innerHTML = '';
       for (const job of jobs) {
-        addJobCard(job);
+        addGalleryItem(job);
         if (job.status === 'queued' || job.status === 'running') {
           pollJob(job.id);
         }
@@ -345,6 +418,43 @@ function copyToClipboard(text) {
     showToast('מזהה הועתק', 'success', 1500);
   });
 }
+
+// View toggle
+function setView(view) {
+  currentView = view;
+  gallery.classList.toggle('list-view', view === 'list');
+  viewBtns.forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.view === view);
+    btn.setAttribute('aria-pressed', btn.dataset.view === view);
+  });
+  localStorage.setItem('galleryView', view);
+}
+viewBtns.forEach(btn => btn.addEventListener('click', () => setView(btn.dataset.view)));
+// Restore saved view
+const savedView = localStorage.getItem('galleryView') || 'grid';
+setView(savedView);
+
+refreshGallery.addEventListener('click', loadGallery);
+scrollToUpload.addEventListener('click', () => {
+  document.querySelector('.upload-section').scrollIntoView({ behavior: 'smooth' });
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input, textarea, [contenteditable]')) return;
+  if (e.key === 'u' && (e.ctrlKey || e.metaKey)) {
+    e.preventDefault();
+    fileInput.click();
+  }
+  if (e.key === 'r' && (e.ctrlKey || e.metaKey)) {
+    e.preventDefault();
+    loadGallery();
+  }
+  if (e.key === 'g' && (e.ctrlKey || e.metaKey)) {
+    e.preventDefault();
+    gallery.scrollIntoView({ behavior: 'smooth' });
+  }
+});
 
 function getStatusLabel(status) {
   const labels = {
@@ -391,29 +501,11 @@ function formatParams(params) {
   return parts.join(' · ') || 'ברירת מחדל';
 }
 
-function escapeHtml(text) {
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
-}
-
-// Keyboard shortcuts
-document.addEventListener('keydown', e => {
-  if (e.target.matches('input, textarea')) return;
-  if (e.key === 'u' && (e.ctrlKey || e.metaKey)) {
-    e.preventDefault();
-    fileInput.click();
-  }
-  if (e.key === 'r' && (e.ctrlKey || e.metaKey)) {
-    e.preventDefault();
-    loadJobs();
-  }
-});
-
 // Init
-loadJobs();
+loadGallery();
 
 // Clean up object URLs on unload
 window.addEventListener('beforeunload', () => {
-  previews.querySelectorAll('img').forEach(img => URL.revokeObjectURL(img.src));
+  previewsGrid.querySelectorAll('img').forEach(img => URL.revokeObjectURL(img.src));
+  dropPreview.querySelectorAll('img').forEach(img => URL.revokeObjectURL(img.src));
 });

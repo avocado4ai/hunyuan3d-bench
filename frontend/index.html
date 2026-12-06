@@ -3,117 +3,250 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Hunyuan3D 2.1 Bench - הפוך תמונות למודלי תלת-ממד">
   <title>Hunyuan3D 2.1 Bench</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Hebrew:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <script type="module" src="vendor/model-viewer.min.js"></script>
 </head>
 <body>
-  <header>
-    <div class="header-left">
-      <h1>Hunyuan3D 2.1 Bench</h1>
-      <p class="subtitle">העלאת תמונה → מודל תלת-ממד (GLB)</p>
+  <header class="header">
+    <div class="header-brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="32" height="32" rx="8" fill="currentColor"/>
+          <path d="M8 16L14 22L24 10" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Hunyuan3D 2.1 Bench</h1>
+        <p class="subtitle">הפוך תמונות למודלי תלת-ממד איכותיים</p>
+      </div>
     </div>
-    <button class="btn ghost" id="themeToggle" aria-label="החלף ערכת נושא">☀️</button>
+    <div class="header-actions">
+      <button class="btn ghost" id="themeToggle" aria-label="החלף ערכת נושא" title="ערכת נושא">
+        <span class="theme-icon-dark" aria-hidden="true">🌙</span>
+        <span class="theme-icon-light" aria-hidden="true">☀️</span>
+      </button>
+      <a href="https://github.com/avocado4ai/ComfyUI-Hunyuan3d-2-1" target="_blank" rel="noopener" class="btn ghost" aria-label="GitHub">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0112 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/></svg>
+      </a>
+    </div>
   </header>
 
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-  <main>
-    <section class="upload-section">
-      <div class="drop-zone" id="dropZone">
-        <input type="file" id="fileInput" accept="image/*" multiple hidden>
-        <div class="drop-content">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>
-          </svg>
-          <p>גרור תמונות לכאן או לחץ לבחירה <kbd>Ctrl+U</kbd></p>
-          <span class="hint">PNG/JPG/WebP — יומרו ל-500×500 RGBA · מקסימום 50MB</span>
-        </div>
-        <div class="previews" id="previews"></div>
-      </div>
+  <main class="main">
+    <section class="upload-section" aria-labelledby="upload-heading">
+      <div class="panel upload-panel">
+        <header class="panel-header">
+          <h2 id="upload-heading">העלאת תמונה</h2>
+        </header>
 
-      <div class="options-panel">
-        <fieldset>
-          <legend>מצב יצירה</legend>
-          <div class="radio-group">
-            <label><input type="radio" name="mode" value="geometry" checked> גיאומטריה בלבד (מהיר, ~60 שניות)</label>
-            <label><input type="radio" name="mode" value="full_pbr"> PBR מלא — טקסטורות + חומרים (איטי, ~5 דקות, ~29 GB VRAM)</label>
+        <div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="אזור גרירת קבצים">
+          <input type="file" id="fileInput" accept="image/*" multiple hidden>
+          <div class="drop-content" id="dropContent">
+            <div class="drop-icon" aria-hidden="true">
+              <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M24 6v24M12 18l12 12 12-12M6 30h36"/>
+              </svg>
+            </div>
+            <p class="drop-title">גרור תמונה לכאן</p>
+            <p class="drop-subtitle">או לחץ לבחירה <kbd class="kbd">Ctrl+U</kbd></p>
+            <p class="drop-hint">PNG, JPG, WebP · עד 50MB · יומרו ל-500×500 RGBA</p>
           </div>
-        </fieldset>
+          <div class="drop-preview" id="dropPreview" hidden></div>
+        </div>
+
+        <div class="previews-grid" id="previewsGrid" role="list" aria-label="תמונות שנבחרו"></div>
+
+        <div class="panel-divider"></div>
+
+        <div class="mode-selector" role="radiogroup" aria-label="מצב יצירה">
+          <label class="mode-option">
+            <input type="radio" name="mode" value="geometry" checked>
+            <div class="mode-card">
+              <div class="mode-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+                </svg>
+              </div>
+              <div class="mode-info">
+                <span class="mode-name">גיאומטריה בלבד</span>
+                <span class="mode-desc">מהיר · ~60 שניות · ~10 GB VRAM</span>
+              </div>
+              <span class="mode-check" aria-hidden="true">✓</span>
+            </div>
+          </label>
+          <label class="mode-option">
+            <input type="radio" name="mode" value="full_pbr">
+            <div class="mode-card">
+              <div class="mode-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"/>
+                  <path d="M12 2v20M2 12h20M16.24 7.76l-8.48 8.48M7.76 7.76l8.48 8.48"/>
+                </svg>
+              </div>
+              <div class="mode-info">
+                <span class="mode-name">PBR מלא</span>
+                <span class="mode-desc">טקסטורות + חומרים · ~5 דק׳ · ~29 GB VRAM</span>
+              </div>
+              <span class="mode-check" aria-hidden="true">✓</span>
+            </div>
+          </label>
+        </div>
 
         <details class="advanced-params" id="advancedParams">
-          <summary>פרמטרים מתקדמים</summary>
-          <div class="param-grid">
-            <div>
-              <label>Seed <input type="number" id="paramSeed" min="0" max="2147483647" placeholder="אקראי"></label>
+          <summary>
+            <span>פרמטרים מתקדמים</span>
+            <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+          </summary>
+          <div class="params-grid">
+            <div class="param-field">
+              <label for="paramSeed">Seed</label>
+              <div class="input-with-btn">
+                <input type="number" id="paramSeed" min="0" max="2147483647" placeholder="אקראי">
+                <button type="button" class="btn icon-btn" id="randomSeed" aria-label="Seed אקראי" title="Seed אקראי">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+                    <path d="M12 12v4M12 12l2.5 2.5M12 12l-2.5 2.5M12 12l2.5-2.5M12 12l-2.5-2.5"/>
+                  </svg>
+                </button>
+              </div>
+              <span class="param-hint">קבע לתוצאות חוזרות</span>
             </div>
-            <div>
-              <label>Steps (MeshGenerator) <input type="number" id="paramSteps" min="1" max="100" value="25"></label>
+            <div class="param-field">
+              <label for="paramSteps">Steps</label>
+              <input type="range" id="paramSteps" min="10" max="50" value="25" step="1">
+              <output class="range-value" for="paramSteps">25</output>
             </div>
-            <div>
-              <label>Guidance Scale <input type="number" id="paramGuidance" min="0.1" max="20" step="0.1" value="5"></label>
+            <div class="param-field">
+              <label for="paramGuidance">Guidance Scale</label>
+              <input type="range" id="paramGuidance" min="1" max="15" value="5" step="0.5">
+              <output class="range-value" for="paramGuidance">5</output>
             </div>
-            <div>
-              <label>Octree Resolution <input type="number" id="paramOctree" min="64" max="512" step="64" value="384"></label>
+            <div class="param-field">
+              <label for="paramOctree">Octree Resolution</label>
+              <input type="range" id="paramOctree" min="128" max="512" value="384" step="64">
+              <output class="range-value" for="paramOctree">384</output>
             </div>
-            <div class="pbr-only">
-              <label>View Size <input type="number" id="paramViewSize" min="256" max="1024" step="64" value="768"></label>
+            <div class="param-field pbr-only">
+              <label for="paramViewSize">View Size</label>
+              <input type="range" id="paramViewSize" min="256" max="1024" value="768" step="64">
+              <output class="range-value" for="paramViewSize">768</output>
             </div>
-            <div class="pbr-only">
-              <label>Texture Size <input type="number" id="paramTextureSize" min="512" max="2048" step="256" value="1024"></label>
+            <div class="param-field pbr-only">
+              <label for="paramTextureSize">Texture Size</label>
+              <input type="range" id="paramTextureSize" min="512" max="2048" value="1024" step="256">
+              <output class="range-value" for="paramTextureSize">1024</output>
             </div>
           </div>
         </details>
 
-        <button class="btn primary" id="submitBtn" disabled>שלח לעיבוד</button>
+        <div class="panel-actions">
+          <button class="btn primary btn-lg" id="submitBtn" disabled>
+            <span class="btn-text">שלח לעיבוד</span>
+            <span class="btn-loader" hidden><svg class="spinner" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" fill="none" stroke-dasharray="30 60" stroke-linecap="round"/></svg></span>
+          </button>
+        </div>
       </div>
+
+      <aside class="panel info-panel" aria-labelledby="info-heading">
+        <header class="panel-header">
+          <h2 id="info-heading">כיצד זה עובד</h2>
+        </header>
+        <div class="info-content">
+          <ol class="steps">
+            <li>
+              <span class="step-num">1</span>
+              <div>
+                <strong>העלה תמונה</strong> — תמונה ברורה של אובייקט, רצוי על רקע שקוף או אחיד
+              </div>
+            </li>
+            <li>
+              <span class="step-num">2</span>
+              <div>
+                <strong>בחר מצב</strong> — גיאומטריה מהירה או PBR מלא עם טקסטורות
+              </div>
+            </li>
+            <li>
+              <span class="step-num">3</span>
+              <div>
+                <strong>המתן</strong> — המודל רץ על GPU מקומי (ComfyUI + Hunyuan3D 2.1)
+              </div>
+            </li>
+            <li>
+              <span class="step-num">4</span>
+              <div>
+                <strong>צפה והורד</strong> — סובב, התקרב, הורד GLB מוכן לשימוש
+              </div>
+            </li>
+          </ol>
+          <div class="tips">
+            <h4>טיפים לתוצאות טובות יותר</h4>
+            <ul>
+              <li>רקע שקוף (PNG עם Alpha) נותן תוצאות מדויקות יותר</li>
+              <li>אובייקט בודד במרכז התמונה עובד הכי טוב</li>
+              <li>הימנע מתמונות עם מספר אובייקטים או סצנות מורכבות</li>
+              <li>רזולוציה גבוהה יותר לא בהכרח משפרת — התמונה נגזרת ל-500×500</li>
+            </ul>
+          </div>
+        </div>
+      </aside>
     </section>
 
-    <section class="jobs-section">
-      <header class="jobs-header">
-        <h2>משימות</h2>
-        <button class="btn ghost" id="refreshJobs" title="רענן <kbd>Ctrl+R</kbd>">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
-          </svg>
-        </button>
+    <section class="gallery-section" aria-labelledby="gallery-heading">
+      <header class="section-header">
+        <h2 id="gallery-heading">הגלריה שלי</h2>
+        <div class="section-actions">
+          <button class="btn ghost" id="refreshGallery" aria-label="רענן גלריה">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+            </svg>
+          </button>
+          <div class="view-toggle" role="group" aria-label="תצוגה">
+            <button class="view-btn active" data-view="grid" aria-label="תצוגת רשת" title="רשת">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
+                <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
+              </svg>
+            </button>
+            <button class="view-btn" data-view="list" aria-label="תצוגת רשימה" title="רשימה">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/>
+                <line x1="3" y1="18" x2="21" y2="18"/>
+              </svg>
+            </button>
+          </div>
+        </div>
       </header>
-      <div class="jobs-grid" id="jobsGrid"></div>
+      <div class="gallery" id="gallery" role="list"></div>
+      <div class="empty-state" id="emptyState" hidden>
+        <svg class="empty-icon" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <rect x="8" y="8" width="48" height="48" rx="6"/>
+          <path d="M20 20l12 12 16-16M36 20l-12 12"/>
+        </svg>
+        <h3>הגלריה ריקה</h3>
+        <p>העלה את התמונה הראשונה שלך כדי לראות כאן את התוצאות</p>
+        <button class="btn primary" id="scrollToUpload">התחל עכשיו</button>
+      </div>
     </section>
   </main>
 
-  <template id="jobCardTemplate">
-    <article class="job-card" data-job-id="">
-      <header class="job-header">
-        <div class="job-id-group">
-          <span class="job-id"></span>
-          <button class="icon-btn copy-id" aria-label="העתק מזהה" title="העתק מזהה">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-            </svg>
-          </button>
-          <button class="icon-btn delete-job" aria-label="הסר מהרשימה" title="הסר מהרשימה">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="3 6 5 6 21 6"></polyline>
-              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-            </svg>
-          </button>
-        </div>
-        <span class="job-badge"></span>
-      </header>
-      <div class="job-meta">
-        <span class="job-mode"></span>
-        <span class="job-time"></span>
-        <span class="job-duration"></span>
-      </div>
-      <div class="job-params"></div>
-      <div class="job-progress" hidden>
-        <div class="spinner"></div>
-        <span class="progress-text">ממתין בתור...</span>
-      </div>
-      <div class="job-error" hidden></div>
-      <div class="job-result" hidden>
+  <footer class="footer">
+    <p>Hunyuan3D 2.1 via ComfyUI · רץ על susu (DGX Spark)</p>
+    <p class="footer-links">
+      <a href="https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1" target="_blank" rel="noopener">מודל מקורי</a>
+      ·
+      <a href="https://github.com/avocado4ai/ComfyUI-Hunyuan3d-2-1" target="_blank" rel="noopener">פורק ComfyUI</a>
+    </p>
+  </footer>
+
+  <template id="galleryItemTemplate">
+    <article class="gallery-item" data-job-id="" role="listitem">
+      <div class="gallery-viewer-wrapper">
         <model-viewer
           src=""
           alt="Hunyuan3D result"
@@ -123,15 +256,53 @@
           exposure="1"
           environment-image="neutral"
           shadow-intensity="0.3"
-          style="width: 100%; height: 300px; background: var(--bg-secondary); border-radius: 8px;"
+          interaction-prompt="auto"
+          aria-label="מודל תלת-ממד"
         ></model-viewer>
-        <div class="result-actions">
-          <span class="file-info"></span>
-          <a class="btn download-btn" download>הורד GLB</a>
+        <div class="viewer-overlay">
+          <button class="icon-btn fullscreen-btn" aria-label="מסך מלא" title="מסך מלא">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>
+            </svg>
+          </button>
+        </div>
+        <div class="status-badge"></div>
+      </div>
+      <div class="gallery-info">
+        <div class="gallery-meta">
+          <span class="gallery-mode"></span>
+          <span class="gallery-time"></span>
+        </div>
+        <div class="gallery-params"></div>
+        <div class="gallery-actions">
+          <button class="btn ghost icon-btn copy-id-btn" aria-label="העתק מזהה" title="העתק מזהה">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+            </svg>
+          </button>
+          <a class="btn ghost icon-btn download-btn" aria-label="הורד GLB" title="הורד GLB" download>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>
+            </svg>
+          </a>
+          <button class="btn ghost icon-btn delete-btn" aria-label="הסר מהגלריה" title="הסר מהגלריה">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+            </svg>
+          </button>
         </div>
       </div>
     </article>
   </template>
+
+  <dialog id="fullscreenDialog" class="fullscreen-dialog">
+    <button class="close-btn" aria-label="סגור מסך מלא">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+      </svg>
+    </button>
+    <div class="fullscreen-viewer"></div>
+  </dialog>
 
   <script type="module" src="app.js"></script>
 </body>
