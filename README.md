@@ -17,7 +17,12 @@ cp .env.example .env   # edit if needed
 docker compose up -d --force-recreate
 ```
 
-Open: `https://hunyuan3d-bench.susu.avocado4ai.com` (Authelia login required)
+**Access URLs:**
+- Public (Authelia): `https://hunyuan3d-bench-susu.avocado4ai.com`
+- Tailnet (no auth): `http://hunyuan3d-bench.susu.home.arpa`
+- Local: `http://127.0.0.1:8034`
+
+**Authentication:** Protected by Authelia via forward-auth. Users must be in the `hunyuan3d-bench-users` group (one_factor = password only). Admin users in `admins` group also have access via catch-all (two_factor = password + WebAuthn).
 
 ## Architecture
 
@@ -56,3 +61,21 @@ uvicorn main:app --reload --port 8034
 
 # Frontend served by backend at /
 ```
+
+## User Management (Authelia on tikva)
+
+```bash
+# List users with access
+ssh ha@tikva "python3 /home/ha/.agents/skills/authelia-access/scripts/authz.py who hunyuan3d-bench-susu.avocado4ai.com"
+
+# Add existing user to group
+ssh ha@tikva "python3 /home/ha/.agents/skills/authelia-access/scripts/authz.py grant <username> hunyuan3d-bench-users"
+
+# Create new user with access
+ssh ha@tikva "python3 /home/ha/.agents/skills/authelia-access/scripts/authz.py add <username> --email <email> --groups hunyuan3d-bench-users"
+
+# Show user's groups and reachable hosts
+ssh ha@tikva "python3 /home/ha/.agents/skills/authelia-access/scripts/authz.py show <username>"
+```
+
+**Test user created:** `hunyuan3d-test` / `jTCOVwbicbxs7ghttr0` (password shown once)
