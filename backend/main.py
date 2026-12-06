@@ -342,6 +342,7 @@ async def get_job(job_id: str):
     return job
 
 
+@app.head("/api/jobs/{job_id}/file")
 @app.get("/api/jobs/{job_id}/file")
 async def get_job_file(job_id: str):
     job = load_job(job_id)
