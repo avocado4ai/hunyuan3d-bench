@@ -233,6 +233,12 @@ async def create_job(
     if not files:
         raise HTTPException(400, "at least one image required")
 
+    # Read file content NOW (before request ends and UploadFile closes)
+    file_contents = []
+    for f in files:
+        content = await f.read()
+        file_contents.append((f.filename, content))
+
     job_id = uuid.uuid4().hex[:12]
     params = JobParams(
         mode=mode,
@@ -254,13 +260,13 @@ async def create_job(
     )
     save_job(job)
 
-    # Process in background
-    asyncio.create_task(process_job(job_id, files, params))
+    # Process in background with file bytes
+    asyncio.create_task(process_job(job_id, file_contents, params))
 
     return job
 
 
-async def process_job(job_id: str, files: List[UploadFile], params: JobParams):
+async def process_job(job_id: str, file_contents: List[tuple], params: JobParams):
     job = load_job(job_id)
     if not job:
         return
@@ -273,8 +279,7 @@ async def process_job(job_id: str, files: List[UploadFile], params: JobParams):
         save_job(job)
 
         # Process first image only (Hunyuan3D takes single image)
-        file = files[0]
-        content = await file.read()
+        filename, content = file_contents[0]
 
         # Preprocess: ensure 500x500 RGBA PNG
         img = Image.open(io.BytesIO(content))
