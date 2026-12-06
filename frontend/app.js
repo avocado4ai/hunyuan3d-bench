@@ -3,9 +3,11 @@ const API_BASE = '/api';
 // DOM Elements
 const dropZone = document.getElementById('dropZone');
 const fileInput = document.getElementById('fileInput');
-const dropContent = document.getElementById('dropContent');
+const dropEmpty = document.getElementById('dropEmpty');
 const dropPreview = document.getElementById('dropPreview');
-const previewsGrid = document.getElementById('previewsGrid');
+const previewGrid = document.getElementById('previewGrid');
+const clearFilesBtn = document.getElementById('clearFiles');
+const fileCountEl = document.getElementById('fileCount');
 const submitBtn = document.getElementById('submitBtn');
 const gallery = document.getElementById('gallery');
 const emptyState = document.getElementById('emptyState');
@@ -34,6 +36,7 @@ const rangeInputs = {
 let selectedFiles = [];
 const activePolls = new Map();
 let currentView = 'grid';
+const jobStartTimes = new Map();
 
 // Theme handling
 function initTheme() {
@@ -45,8 +48,8 @@ function updateThemeIcons(theme) {
   const darkIcon = themeToggle.querySelector('.theme-icon-dark');
   const lightIcon = themeToggle.querySelector('.theme-icon-light');
   if (darkIcon && lightIcon) {
-    darkIcon.style.display = theme === 'dark' ? 'inline' : 'none';
-    lightIcon.style.display = theme === 'light' ? 'inline' : 'none';
+    darkIcon.style.display = theme === 'dark' ? 'block' : 'none';
+    lightIcon.style.display = theme === 'light' ? 'block' : 'none';
   }
 }
 themeToggle.addEventListener('click', () => {
@@ -79,7 +82,6 @@ function showToast(message, type = 'info', duration = 4000) {
   `;
   toast.querySelector('.toast-close').addEventListener('click', () => removeToast(toast));
   toastContainer.appendChild(toast);
-  // Trigger animation
   requestAnimationFrame(() => toast.classList.add('show'));
   setTimeout(() => removeToast(toast), duration);
 }
@@ -105,6 +107,11 @@ dropZone.addEventListener('keydown', e => {
 });
 fileInput.addEventListener('change', e => addFiles(Array.from(e.target.files)));
 fileInput.addEventListener('click', e => e.stopPropagation());
+clearFilesBtn.addEventListener('click', () => {
+  selectedFiles = [];
+  renderPreviews();
+  updateSubmitState();
+});
 
 function addFiles(files) {
   let added = 0;
@@ -124,14 +131,21 @@ function addFiles(files) {
   if (added > 0) {
     renderPreviews();
     updateSubmitState();
-    dropZone.classList.add('has-files');
-    dropContent.hidden = true;
-    dropPreview.hidden = false;
   }
 }
 
 function renderPreviews() {
-  previewsGrid.innerHTML = '';
+  if (selectedFiles.length === 0) {
+    dropEmpty.hidden = false;
+    dropPreview.hidden = true;
+    dropZone.classList.remove('has-files');
+    return;
+  }
+  dropEmpty.hidden = true;
+  dropPreview.hidden = false;
+  dropZone.classList.add('has-files');
+
+  previewGrid.innerHTML = '';
   for (let i = 0; i < selectedFiles.length; i++) {
     const file = selectedFiles[i];
     const item = document.createElement('div');
@@ -144,21 +158,17 @@ function renderPreviews() {
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     `;
-    previewsGrid.appendChild(item);
+    previewGrid.appendChild(item);
   }
-  previewsGrid.querySelectorAll('.remove').forEach(btn => {
+  previewGrid.querySelectorAll('.remove').forEach(btn => {
     btn.addEventListener('click', e => {
       e.stopPropagation();
       selectedFiles.splice(+btn.dataset.index, 1);
       renderPreviews();
       updateSubmitState();
-      if (selectedFiles.length === 0) {
-        dropZone.classList.remove('has-files');
-        dropContent.hidden = false;
-        dropPreview.hidden = true;
-      }
     });
   });
+  fileCountEl.textContent = `${selectedFiles.length} ${selectedFiles.length === 1 ? 'קובץ' : 'קבצים'}`;
 }
 
 function updateSubmitState() {
@@ -216,14 +226,12 @@ submitBtn.addEventListener('click', async () => {
     if (!res.ok) throw new Error(await res.text());
     const job = await res.json();
     addGalleryItem(job);
+    jobStartTimes.set(job.id, Date.now());
     pollJob(job.id);
     showToast('המשימה נשלחה בהצלחה', 'success');
     selectedFiles = [];
     renderPreviews();
     updateSubmitState();
-    dropZone.classList.remove('has-files');
-    dropContent.hidden = false;
-    dropPreview.hidden = true;
     // Switch to gallery view
     setView('grid');
     gallery.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -253,6 +261,15 @@ function addGalleryItem(job) {
   const badge = item.querySelector('.status-badge');
   badge.textContent = getStatusLabel(job.status);
   badge.className = 'status-badge ' + job.status;
+
+  // Progress ring (shown for running jobs)
+  const progressRing = item.querySelector('.progress-ring');
+  if (job.status === 'running' || job.status === 'queued') {
+    progressRing.hidden = false;
+    updateProgressRing(progressRing, 0);
+  } else {
+    progressRing.hidden = true;
+  }
 
   // Meta
   item.querySelector('.gallery-mode').textContent = job.mode === 'geometry' ? 'גיאומטריה' : 'PBR מלא';
@@ -288,7 +305,7 @@ function addGalleryItem(job) {
   item.querySelector('.delete-btn').addEventListener('click', () => deleteGalleryItem(job.id, item));
   item.querySelector('.fullscreen-btn').addEventListener('click', () => openFullscreen(job.id, job.filename));
 
-  // Add click handler for fullscreen on viewer itself
+  // Click on viewer opens fullscreen
   viewer.addEventListener('click', () => openFullscreen(job.id, job.filename));
 
   // Animation delay based on current children count
@@ -305,12 +322,38 @@ function updateGalleryItem(job) {
   badge.textContent = getStatusLabel(job.status);
   badge.className = 'status-badge ' + job.status;
 
+  // Progress ring
+  const progressRing = item.querySelector('.progress-ring');
+  if (job.status === 'running' || job.status === 'queued') {
+    progressRing.hidden = false;
+    // Estimate progress based on time elapsed
+    const startTime = jobStartTimes.get(job.id);
+    if (startTime) {
+      const elapsed = (Date.now() - startTime) / 1000;
+      const estimatedTotal = job.mode === 'full_pbr' ? 300 : 60; // seconds
+      const progress = Math.min(95, Math.round((elapsed / estimatedTotal) * 100));
+      updateProgressRing(progressRing, progress);
+    }
+  } else {
+    progressRing.hidden = true;
+  }
+
   if (job.status === 'completed' && job.filename) {
     const viewer = item.querySelector('model-viewer');
     const downloadBtn = item.querySelector('.download-btn');
     viewer.src = `${API_BASE}/jobs/${job.id}/file`;
     downloadBtn.href = `${API_BASE}/jobs/${job.id}/file`;
     downloadBtn.download = job.filename;
+    downloadBtn.hidden = false;
+
+    // Show duration
+    const startTime = jobStartTimes.get(job.id);
+    if (startTime) {
+      const duration = Date.now() - startTime;
+      const durationEl = item.querySelector('.gallery-duration');
+      durationEl.textContent = formatDuration(duration);
+      durationEl.hidden = false;
+    }
 
     fetch(`${API_BASE}/jobs/${job.id}/file`, { method: 'HEAD' })
       .then(r => r.headers.get('content-length'))
@@ -318,7 +361,23 @@ function updateGalleryItem(job) {
         if (size) downloadBtn.title = `הורד ${job.filename} (${formatBytes(+size)})`;
       })
       .catch(() => {});
+    
+    // Clean up
+    jobStartTimes.delete(job.id);
+    showToast(`הושלם: ${job.filename}`, 'success', 3000);
+  } else if (job.status === 'failed') {
+    jobStartTimes.delete(job.id);
+    showToast(`המשימה נכשלה: ${job.error || 'שגיאה לא ידועה'}`, 'error', 5000);
   }
+}
+
+function updateProgressRing(progressRing, percent) {
+  const fg = progressRing.querySelector('.progress-fg');
+  const text = progressRing.querySelector('.progress-text');
+  const circumference = 2 * Math.PI * 20; // r=20
+  const offset = circumference - (percent / 100) * circumference;
+  fg.style.strokeDashoffset = offset;
+  text.textContent = `${percent}%`;
 }
 
 async function pollJob(jobId) {
@@ -346,6 +405,7 @@ async function pollJob(jobId) {
 async function deleteGalleryItem(jobId, item) {
   if (!confirm('להסיר מהגלריה? הקובץ יישאר על הדיסק.')) return;
   activePolls.delete(jobId);
+  jobStartTimes.delete(jobId);
   item.style.animation = 'fadeOut 0.3s forwards';
   setTimeout(() => {
     item.remove();
@@ -406,6 +466,7 @@ async function loadGallery() {
       for (const job of jobs) {
         addGalleryItem(job);
         if (job.status === 'queued' || job.status === 'running') {
+          jobStartTimes.set(job.id, Date.now()); // approximate
           pollJob(job.id);
         }
       }
@@ -436,7 +497,7 @@ setView(savedView);
 
 refreshGallery.addEventListener('click', loadGallery);
 scrollToUpload.addEventListener('click', () => {
-  document.querySelector('.upload-section').scrollIntoView({ behavior: 'smooth' });
+  document.querySelector('.hero-section').scrollIntoView({ behavior: 'smooth' });
 });
 
 // Keyboard shortcuts
@@ -506,6 +567,5 @@ loadGallery();
 
 // Clean up object URLs on unload
 window.addEventListener('beforeunload', () => {
-  previewsGrid.querySelectorAll('img').forEach(img => URL.revokeObjectURL(img.src));
-  dropPreview.querySelectorAll('img').forEach(img => URL.revokeObjectURL(img.src));
+  previewGrid.querySelectorAll('img').forEach(img => URL.revokeObjectURL(img.src));
 });
