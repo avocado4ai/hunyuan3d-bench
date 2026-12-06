@@ -1,0 +1,38 @@
+services:
+  hunyuan3d-bench:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: hunyuan3d-bench
+    restart: unless-stopped
+    # Bind narrow: localhost + docker gateways only. Traefik is the door.
+    ports:
+      - "127.0.0.1:8034:8034"
+      - "172.17.0.1:8034:8034"
+      - "172.20.0.1:8034:8034"
+    environment:
+      - PORT=8034
+      - COMFY_DIRECT_URL=http://host.docker.internal:8189
+      - COMFY_PROMPT_URL=http://host.docker.internal:8188
+      - MEDIA_DIR=/app/media
+    volumes:
+      - /home/dev/media:/app/media:ro
+      - hunyuan3d-bench-state:/app/state
+    networks:
+      - ai-net
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8034/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    labels:
+      # Traefik routing is in the file provider (traefik-dynamic.yml), not labels
+      traefik.enable: "false"
+
+networks:
+  ai-net:
+    external: true
+
+volumes:
+  hunyuan3d-bench-state:

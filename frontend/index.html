@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hunyuan3D 2.1 Bench</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="vendor/model-viewer.min.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Hunyuan3D 2.1 Bench</h1>
+    <p class="subtitle">העלאת תמונה → מודל תלת-ממד (GLB)</p>
+  </header>
+
+  <main>
+    <section class="upload-section">
+      <div class="drop-zone" id="dropZone">
+        <input type="file" id="fileInput" accept="image/*" multiple hidden>
+        <div class="drop-content">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>
+          </svg>
+          <p>גרור תמונות לכאן או לחץ לבחירה</p>
+          <span class="hint">PNG/JPG/WebP — יומרו ל-500×500 RGBA</span>
+        </div>
+        <div class="previews" id="previews"></div>
+      </div>
+
+      <div class="options-panel">
+        <fieldset>
+          <legend>מצב יצירה</legend>
+          <div class="radio-group">
+            <label><input type="radio" name="mode" value="geometry" checked> גיאומטריה בלבד (מהיר, ~60 שניות)</label>
+            <label><input type="radio" name="mode" value="full_pbr"> PBR מלא — טקסטורות + חומרים (איטי, ~5 דקות, ~29 GB VRAM)</label>
+          </div>
+        </fieldset>
+
+        <details class="advanced-params" id="advancedParams">
+          <summary>פרמטרים מתקדמים</summary>
+          <div class="param-grid">
+            <div>
+              <label>Seed <input type="number" id="paramSeed" min="0" max="2147483647" placeholder="אקראי"></label>
+            </div>
+            <div>
+              <label>Steps (MeshGenerator) <input type="number" id="paramSteps" min="1" max="100" value="25"></label>
+            </div>
+            <div>
+              <label>Guidance Scale <input type="number" id="paramGuidance" min="0.1" max="20" step="0.1" value="5"></label>
+            </div>
+            <div>
+              <label>Octree Resolution <input type="number" id="paramOctree" min="64" max="512" step="64" value="384"></label>
+            </div>
+            <div class="pbr-only">
+              <label>View Size <input type="number" id="paramViewSize" min="256" max="1024" step="64" value="768"></label>
+            </div>
+            <div class="pbr-only">
+              <label>Texture Size <input type="number" id="paramTextureSize" min="512" max="2048" step="256" value="1024"></label>
+            </div>
+          </div>
+        </details>
+
+        <button class="btn primary" id="submitBtn" disabled>שלח לעיבוד</button>
+      </div>
+    </section>
+
+    <section class="jobs-section">
+      <h2>משימות</h2>
+      <div class="jobs-grid" id="jobsGrid"></div>
+    </section>
+  </main>
+
+  <template id="jobCardTemplate">
+    <article class="job-card" data-job-id="">
+      <header class="job-header">
+        <span class="job-id"></span>
+        <span class="job-badge"></span>
+      </header>
+      <div class="job-meta">
+        <span class="job-mode"></span>
+        <span class="job-time"></span>
+      </div>
+      <div class="job-progress" hidden>
+        <div class="spinner"></div>
+        <span class="progress-text">ממתין בתור...</span>
+      </div>
+      <div class="job-error" hidden></div>
+      <div class="job-result" hidden>
+        <model-viewer
+          src=""
+          alt="Hunyuan3D result"
+          auto-rotate
+          camera-controls
+          tone-mapping="aces"
+          exposure="1"
+          environment-image="neutral"
+          shadow-intensity="0.3"
+          style="width: 100%; height: 300px; background: var(--bg-secondary); border-radius: 8px;"
+        ></model-viewer>
+        <div class="result-actions">
+          <a class="btn" download>הורד GLB</a>
+        </div>
+      </div>
+    </article>
+  </template>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
