@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="he" dir="rtl">
+<html lang="he" dir="rtl" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9,9 +9,14 @@
 </head>
 <body>
   <header>
-    <h1>Hunyuan3D 2.1 Bench</h1>
-    <p class="subtitle">העלאת תמונה → מודל תלת-ממד (GLB)</p>
+    <div class="header-left">
+      <h1>Hunyuan3D 2.1 Bench</h1>
+      <p class="subtitle">העלאת תמונה → מודל תלת-ממד (GLB)</p>
+    </div>
+    <button class="btn ghost" id="themeToggle" aria-label="החלף ערכת נושא">☀️</button>
   </header>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <main>
     <section class="upload-section">
@@ -21,8 +26,8 @@
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>
           </svg>
-          <p>גרור תמונות לכאן או לחץ לבחירה</p>
-          <span class="hint">PNG/JPG/WebP — יומרו ל-500×500 RGBA</span>
+          <p>גרור תמונות לכאן או לחץ לבחירה <kbd>Ctrl+U</kbd></p>
+          <span class="hint">PNG/JPG/WebP — יומרו ל-500×500 RGBA · מקסימום 50MB</span>
         </div>
         <div class="previews" id="previews"></div>
       </div>
@@ -65,7 +70,14 @@
     </section>
 
     <section class="jobs-section">
-      <h2>משימות</h2>
+      <header class="jobs-header">
+        <h2>משימות</h2>
+        <button class="btn ghost" id="refreshJobs" title="רענן <kbd>Ctrl+R</kbd>">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+          </svg>
+        </button>
+      </header>
       <div class="jobs-grid" id="jobsGrid"></div>
     </section>
   </main>
@@ -73,13 +85,29 @@
   <template id="jobCardTemplate">
     <article class="job-card" data-job-id="">
       <header class="job-header">
-        <span class="job-id"></span>
+        <div class="job-id-group">
+          <span class="job-id"></span>
+          <button class="icon-btn copy-id" aria-label="העתק מזהה" title="העתק מזהה">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+          </button>
+          <button class="icon-btn delete-job" aria-label="הסר מהרשימה" title="הסר מהרשימה">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            </svg>
+          </button>
+        </div>
         <span class="job-badge"></span>
       </header>
       <div class="job-meta">
         <span class="job-mode"></span>
         <span class="job-time"></span>
+        <span class="job-duration"></span>
       </div>
+      <div class="job-params"></div>
       <div class="job-progress" hidden>
         <div class="spinner"></div>
         <span class="progress-text">ממתין בתור...</span>
@@ -98,7 +126,8 @@
           style="width: 100%; height: 300px; background: var(--bg-secondary); border-radius: 8px;"
         ></model-viewer>
         <div class="result-actions">
-          <a class="btn" download>הורד GLB</a>
+          <span class="file-info"></span>
+          <a class="btn download-btn" download>הורד GLB</a>
         </div>
       </div>
     </article>
