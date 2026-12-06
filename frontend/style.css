@@ -269,7 +269,7 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible {
 }
 .preview-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .preview-thumb .remove {
-  position: absolute; top: var(--space-1); right: var(--space-1);
+  position: absolute; top: var(--space-1); inset-inline-end: var(--space-1);
   width: 24px; height: 24px; border-radius: var(--radius-full);
   background: rgba(0,0,0,0.6); color: white; border: none;
   display: flex; align-items: center; justify-content: center;
@@ -313,7 +313,7 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible {
 .mode-meta { font-size: 0.7rem; color: var(--fg-muted); font-family: var(--font-mono); }
 .mode-indicator {
   width: 20px; height: 20px; border-radius: 50%;
-  border: 2px solid var(--border); margin-left: auto;
+  border: 2px solid var(--border); margin-inline-start: auto;
   transition: all var(--transition-fast);
 }
 .mode-option input:checked + .mode-card .mode-indicator {
@@ -346,7 +346,7 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible {
 .slider-wrapper input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); cursor: pointer; transition: transform var(--transition-fast), box-shadow var(--transition-fast); box-shadow: 0 2px 6px rgba(0,0,0,0.3); }
 .slider-wrapper input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); box-shadow: 0 0 0 4px var(--accent-subtle), 0 2px 6px rgba(0,0,0,0.3); }
 .slider-wrapper input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--accent-subtle), 0 2px 6px rgba(0,0,0,0.3); }
-.slider-wrapper output { font-family: var(--font-mono); font-size: 0.8rem; color: var(--accent); min-width: 2.5ch; text-align: left; }
+.slider-wrapper output { font-family: var(--font-mono); font-size: 0.8rem; color: var(--accent); min-width: 2.5ch; text-align: start; }
 
 /* PBR-only params */
 .advanced-params:not(.pbr-mode) .pbr-only { display: none; }
@@ -405,8 +405,8 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible {
 .tips { padding: var(--space-4); background: var(--bg-tertiary); border-radius: var(--radius); border: 1px solid var(--border); }
 .tips h4 { font-size: 0.8rem; font-weight: 600; margin-bottom: var(--space-3); color: var(--fg-secondary); text-transform: uppercase; letter-spacing: 0.05em; }
 .tips ul { display: flex; flex-direction: column; gap: var(--space-2); }
-.tips li { font-size: 0.8rem; color: var(--fg-secondary); position: relative; padding-right: var(--space-5); }
-.tips li::before { content: "✓"; position: absolute; right: 0; color: var(--success); font-size: 0.7rem; font-weight: 700; }
+.tips li { font-size: 0.8rem; color: var(--fg-secondary); position: relative; padding-inline-start: var(--space-5); }
+.tips li::before { content: "✓"; position: absolute; inset-inline-start: 0; color: var(--success); font-size: 0.7rem; font-weight: 700; }
 
 /* ============================================================
    Gallery Section
@@ -447,13 +447,13 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible {
   overflow: hidden;
 }
 .gallery-viewer-wrapper model-viewer { width: 100%; height: 100%; --progress-bar-color: var(--accent); }
-.viewer-overlay { position: absolute; top: var(--space-3); right: var(--space-3); opacity: 0; transition: opacity var(--transition-fast); }
+.viewer-overlay { position: absolute; top: var(--space-3); inset-inline-end: var(--space-3); opacity: 0; transition: opacity var(--transition-fast); }
 .gallery-item:hover .viewer-overlay { opacity: 1; }
 .viewer-overlay .icon-btn { width: 36px; height: 36px; background: rgba(0,0,0,0.5); backdrop-filter: blur(4px); color: white; border: none; }
 .viewer-overlay .icon-btn:hover { background: var(--accent); }
 
 .status-badge {
-  position: absolute; bottom: var(--space-3); right: var(--space-3);
+  position: absolute; bottom: var(--space-3); inset-inline-end: var(--space-3);
   display: inline-flex; align-items: center; gap: var(--space-1);
   padding: var(--space-1) var(--space-3); border-radius: var(--radius-full);
   font-size: 0.65rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;
@@ -502,7 +502,7 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible {
 }
 .empty-icon { width: 80px; height: 80px; margin: 0 auto var(--space-6); color: var(--border-light); }
 .empty-state h3 { font-size: 1.125rem; font-weight: 600; color: var(--fg-secondary); margin-bottom: var(--space-2); }
-.empty-state p { margin-bottom: var(--space-6); max-width: 300px; margin-left: auto; margin-right: auto; }
+.empty-state p { margin-bottom: var(--space-6); max-width: 300px; margin-inline: auto; }
 
 /* ============================================================
    Fullscreen Dialog
@@ -516,7 +516,7 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible {
 .fullscreen-viewer { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
 .fullscreen-viewer model-viewer { width: 100%; height: 100%; max-width: 100vw; max-height: 100vh; }
 .close-btn {
-  position: fixed; top: var(--space-6); right: var(--space-6); z-index: var(--z-modal);
+  position: fixed; top: var(--space-6); inset-inline-end: var(--space-6); z-index: var(--z-modal);
   width: 48px; height: 48px; border-radius: 50%;
   background: rgba(0,0,0,0.6); backdrop-filter: blur(8px);
   border: 1px solid var(--border); color: white;
@@ -532,7 +532,7 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible {
 .toast { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius); background: var(--bg-elevated); border: 1px solid var(--border); box-shadow: var(--shadow-lg); pointer-events: auto; animation: slideIn var(--transition-bounce); }
 @keyframes slideIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 .toast.removing { animation: slideOut var(--transition-fast) forwards; }
-@keyframes slideOut { to { opacity: 0; transform: translateX(100%); } }
+@keyframes slideOut { to { opacity: 0; transform: translateY(-16px); } }
 .toast.success { border-color: rgba(52,211,153,0.3); box-shadow: var(--shadow-glow-success); }
 .toast.error { border-color: rgba(248,113,113,0.3); box-shadow: var(--shadow-glow-error); }
 .toast.warning { border-color: rgba(251,191,36,0.3); }
@@ -579,7 +579,7 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible {
   .drop-icon { width: 48px; height: 48px; }
   .drop-title { font-size: 1rem; }
   .drop-subtitle { font-size: 0.85rem; }
-  .shortcut { display: inline; margin-right: var(--space-1); }
+  .shortcut { display: inline; margin-inline-end: var(--space-1); }
   .kbd { display: none; }
   .mode-card { padding: var(--space-3); gap: var(--space-3); }
   .mode-icon { width: 40px; height: 40px; }
