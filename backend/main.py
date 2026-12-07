@@ -4,6 +4,8 @@ import uuid
 import time
 import asyncio
 import shutil
+import traceback
+import logging
 from pathlib import Path
 from typing import Optional, List, Dict, Any
 from contextlib import asynccontextmanager
@@ -17,6 +19,9 @@ from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings
 from PIL import Image
 import io
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 
 class Settings(BaseSettings):
@@ -140,20 +145,26 @@ def list_jobs() -> List[JobStatus]:
 
 async def upload_image_to_comfy(client: httpx.AsyncClient, image_bytes: bytes, filename: str) -> str:
     """Upload image to ComfyUI /upload/image, returns the name ComfyUI assigned."""
+    logger.info(f"Uploading image to ComfyUI: {filename}")
     files = {"image": (filename, image_bytes, "image/png")}
     resp = await client.post(f"{settings.COMFY_PROMPT_URL}/upload/image", files=files, timeout=30)
     resp.raise_for_status()
     data = resp.json()
     # ComfyUI returns {"name": "xxx.png", "subfolder": "", "type": "input"}
+    logger.info(f"Image uploaded successfully: {data['name']}")
     return data["name"]
 
 
 async def submit_workflow(client: httpx.AsyncClient, workflow: dict) -> str:
     """Submit workflow to ComfyUI /prompt, returns prompt_id."""
+    logger.info(f"Submitting workflow to ComfyUI: {len(workflow)} nodes")
     payload = {"prompt": workflow}
     resp = await client.post(f"{settings.COMFY_PROMPT_URL}/prompt", json=payload, timeout=30)
+    if resp.status_code != 200:
+        logger.error(f"ComfyUI returned {resp.status_code}: {resp.text}")
     resp.raise_for_status()
     data = resp.json()
+    logger.info(f"Workflow submitted, prompt_id: {data['prompt_id']}")
     return data["prompt_id"]
 
 
@@ -269,6 +280,7 @@ async def create_job(
 async def process_job(job_id: str, file_contents: List[tuple], params: JobParams):
     job = load_job(job_id)
     if not job:
+        logger.error(f"Job {job_id} not found when starting processing")
         return
 
     client = app.state.http_client
@@ -323,8 +335,11 @@ async def process_job(job_id: str, file_contents: List[tuple], params: JobParams
         save_job(job)
 
     except Exception as e:
+        error_msg = f"{type(e).__name__}: {e}"
+        tb = traceback.format_exc()
+        logger.error(f"Job {job_id} failed: {error_msg}\n{tb}")
         job.status = "failed"
-        job.error = str(e)
+        job.error = error_msg
         job.updated_at = time.time()
         save_job(job)
 
