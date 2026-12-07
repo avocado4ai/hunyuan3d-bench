@@ -19,6 +19,7 @@ services:
       - "host.docker.internal:host-gateway"
     volumes:
       - /home/dev/media:/app/media:ro
+      - /home/dev/susu-services/ComfyUI/output:/app/comfyui-output:ro
       - hunyuan3d-bench-state:/app/state
     networks:
       - ai-net

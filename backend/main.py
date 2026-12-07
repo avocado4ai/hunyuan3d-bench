@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     COMFY_DIRECT_URL: str = "http://host.docker.internal:8189"
     COMFY_PROMPT_URL: str = "http://host.docker.internal:8188"
     MEDIA_DIR: str = "/app/media"
+    COMFYUI_OUTPUT_DIR: str = "/app/comfyui-output"
     STATE_DIR: str = "/app/state"
 
     class Config:
@@ -39,6 +40,7 @@ class Settings(BaseSettings):
 settings = Settings()
 
 MEDIA_DIR = Path(settings.MEDIA_DIR)
+COMFYUI_OUTPUT_DIR = Path(settings.COMFYUI_OUTPUT_DIR)
 STATE_DIR = Path(settings.STATE_DIR)
 STATE_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -184,6 +186,7 @@ async def poll_history(client: httpx.AsyncClient, prompt_id: str, timeout: float
 def extract_output_filename(history: dict) -> Optional[str]:
     """Find the GLB filename from ComfyUI history outputs."""
     for node_id, node_output in history.get("outputs", {}).items():
+        # Check for "3d" type outputs (from Hy3D21ExportMesh)
         if "3d" in node_output:
             for item in node_output["3d"]:
                 if item.get("type") == "output" and item.get("filename", "").endswith(".glb"):
@@ -191,6 +194,25 @@ def extract_output_filename(history: dict) -> Optional[str]:
                     if subfolder:
                         return f"{subfolder}/{item['filename']}"
                     return item["filename"]
+        # Check for "trimesh" type outputs (from Hy3DInPaint)
+        if "trimesh" in node_output:
+            trimesh_output = node_output["trimesh"]
+            # Trimesh might be a path string or have filename in nested structure
+            if isinstance(trimesh_output, str) and trimesh_output.endswith(".glb"):
+                return trimesh_output
+            # If it's a dict, check for filename
+            if isinstance(trimesh_output, dict) and "filename" in trimesh_output:
+                filename = trimesh_output["filename"]
+                if filename.endswith(".glb"):
+                    subfolder = trimesh_output.get("subfolder", "")
+                    if subfolder:
+                        return f"{subfolder}/{filename}"
+                    return filename
+        # Check for "output_glb_path" (STRING output from Hy3DInPaint)
+        if "output_glb_path" in node_output:
+            path = node_output["output_glb_path"]
+            if isinstance(path, str) and path.endswith(".glb"):
+                return path
     return None
 
 
@@ -326,6 +348,20 @@ async def process_job(job_id: str, file_contents: List[tuple], params: JobParams
 
         # Extract output filename
         filename = extract_output_filename(history)
+        
+        # Fallback for full_pbr: check ComfyUI output folder for predicted filename
+        if not filename and params.mode == "full_pbr":
+            # The Hy3DInPaint node saves to comfyui/output/{output_mesh_name}.glb
+            # but doesn't register in ComfyUI history
+            template = load_workflow_template(params.mode)
+            inpaint_node = template.get("10", {})
+            output_mesh_name = inpaint_node.get("inputs", {}).get("output_mesh_name", "hunyuan3d_full_pbr")
+            predicted_filename = f"{output_mesh_name}.glb"
+            predicted_path = COMFYUI_OUTPUT_DIR / predicted_filename
+            if predicted_path.exists():
+                logger.info(f"Found output in ComfyUI output folder: {predicted_filename}")
+                filename = predicted_filename
+        
         if not filename:
             raise RuntimeError("No GLB output found in ComfyUI history")
 
@@ -366,7 +402,10 @@ async def get_job_file(job_id: str):
     if job.status != "completed" or not job.filename:
         raise HTTPException(409, "Job not completed or no output file")
 
+    # Check both media dir and comfyui output dir
     file_path = MEDIA_DIR / job.filename
+    if not file_path.exists():
+        file_path = COMFYUI_OUTPUT_DIR / job.filename
     if not file_path.exists():
         raise HTTPException(404, "Output file not found on disk")
 

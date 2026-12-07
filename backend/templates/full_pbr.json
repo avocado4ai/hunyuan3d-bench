@@ -93,7 +93,7 @@
       "albedo_mask": ["9", 2],
       "mr": ["9", 3],
       "mr_mask": ["9", 4],
-      "output_mesh_name": "hunyuan3d_pbr_test"
+      "output_mesh_name": "hunyuan3d_full_pbr"
     }
   }
 }
